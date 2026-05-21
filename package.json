@@ -1,0 +1,32 @@
+{
+  "name": "financial-data-api",
+  "version": "1.0.0",
+  "description": "Financial Data API with API Gateway subscription management",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "cdk": "cdk",
+    "deploy": "cdk deploy",
+    "synth": "cdk synth",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.600.0",
+    "@aws-sdk/lib-dynamodb": "^3.600.0",
+    "@aws-sdk/client-ssm": "^3.600.0",
+    "axios": "^1.7.0",
+    "ioredis": "^5.4.0"
+  },
+  "devDependencies": {
+    "aws-cdk": "^2.150.0",
+    "aws-cdk-lib": "^2.150.0",
+    "constructs": "^10.3.0",
+    "@types/node": "^20.14.0",
+    "@types/aws-lambda": "^8.10.140",
+    "typescript": "^5.5.0",
+    "esbuild": "^0.21.0",
+    "jest": "^29.7.0",
+    "@types/jest": "^29.5.0",
+    "ts-jest": "^29.1.0"
+  }
+}
