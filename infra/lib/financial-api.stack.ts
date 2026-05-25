@@ -204,6 +204,73 @@ export class FinancialApiStack extends cdk.Stack {
     basicPlan.addApiKey(basicKey);
     proPlan.addApiKey(proKey);
 
+    // ==========================================
+    // Credit-Based Metering System (AI/LLM)
+    // ==========================================
+
+    // DynamoDB table for credit accounts
+    const creditsTable = new dynamodb.Table(this, 'CreditsTable', {
+      partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    // DynamoDB table for credit transactions
+    const transactionsTable = new dynamodb.Table(this, 'TransactionsTable', {
+      partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'transactionId', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    const creditsEnv = {
+      CREDITS_TABLE: creditsTable.tableName,
+      TRANSACTIONS_TABLE: transactionsTable.tableName,
+    };
+
+    // AI Completion handler (credit-metered)
+    const completionHandler = new NodejsFunction(this, 'CompletionHandler', {
+      entry: path.join(srcPath, 'handlers', 'credits', 'completion.handler.ts'),
+      handler: 'handler',
+      runtime: lambda.Runtime.NODEJS_20_X,
+      timeout: cdk.Duration.seconds(30),
+      memorySize: 512,
+      environment: creditsEnv,
+      logRetention: logs.RetentionDays.ONE_WEEK,
+      tracing: lambda.Tracing.ACTIVE,
+    });
+
+    // Credit balance handler
+    const balanceHandler = new NodejsFunction(this, 'BalanceHandler', {
+      entry: path.join(srcPath, 'handlers', 'credits', 'balance.handler.ts'),
+      handler: 'handler',
+      runtime: lambda.Runtime.NODEJS_20_X,
+      timeout: cdk.Duration.seconds(10),
+      memorySize: 256,
+      environment: creditsEnv,
+      logRetention: logs.RetentionDays.ONE_WEEK,
+      tracing: lambda.Tracing.ACTIVE,
+    });
+
+    // Grant DynamoDB access to credit handlers
+    creditsTable.grantReadWriteData(completionHandler);
+    creditsTable.grantReadWriteData(balanceHandler);
+    transactionsTable.grantReadWriteData(completionHandler);
+    transactionsTable.grantReadData(balanceHandler);
+
+    // Credit API endpoints
+    const ai = api.root.addResource('ai');
+    const completions = ai.addResource('completions');
+    completions.addMethod('POST', new apigateway.LambdaIntegration(completionHandler), {
+      apiKeyRequired: true,
+    });
+
+    const credits = api.root.addResource('credits');
+    const balance = credits.addResource('balance');
+    balance.addMethod('GET', new apigateway.LambdaIntegration(balanceHandler), {
+      apiKeyRequired: true,
+    });
+
     // Outputs
     new cdk.CfnOutput(this, 'ApiUrl', { value: api.url });
     new cdk.CfnOutput(this, 'FreeApiKeyId', { value: freeKey.keyId });
